@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>مختبر المغناطيس التفاعلي</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    background: #13151f;
+    color: #f1f5f9;
+    font-family: system-ui, -apple-system, sans-serif;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scroll-behavior: smooth;
+  }
+
+  /* قسم لوحة الرسم في أعلى الصفحة */
+  .bench-section {
+    position: relative;
+    width: 100%;
+    height: 76vh;
+    min-height: 430px;
+    background: #10121a;
+    border-bottom: 2px solid #2e3446;
+  }
+
+  /* الحاوية القابلة للتمرير أفقياً وعمودياً داخل اللوحة */
+  #scrollViewport {
+    width: 100%;
+    height: 100%;
+    overflow: auto;
+    position: relative;
+    scrollbar-width: auto;
+    scrollbar-color: #e63946 #1a1d29;
+  }
+  #scrollViewport::-webkit-scrollbar { width: 8px; height: 8px; }
+  #scrollViewport::-webkit-scrollbar-track { background: #1a1d29; }
+  #scrollViewport::-webkit-scrollbar-thumb { background: #e63946; border-radius: 6px; }
+
+  #world {
+    width: 1400px;
+    height: 1000px;
+    position: relative;
+    background: radial-gradient(circle at 700px 500px, #232838 0%, #12141d 100%);
+  }
+
+  canvas {
+    display: block;
+    width: 1400px;
+    height: 1000px;
+  }
+
+  /* أزرار التحكم العلوية داخل إطار اللوحة */
+  .top-bar {
+    position: absolute;
+    top: 12px;
+    left: 14px;
+    right: 14px;
+    display: flex;
+    justify-content: space-between;
+    pointer-events: none;
+    z-index: 15;
+  }
+  .grp { display: flex; gap: 6px; pointer-events: auto; }
+  .btn {
+    background: rgba(30, 34, 48, 0.92);
+    border: 1px solid #475569;
+    color: #fff;
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    font-size: 16px;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+  }
+  .btn.active { background: #e63946; border-color: #ff6b6b; }
+
+  /* شريط التحكم بالتيار */
+  #slider-box {
+    position: absolute;
+    bottom: 44px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(24, 28, 40, 0.96);
+    border: 1px solid #475569;
+    padding: 8px 16px;
+    border-radius: 20px;
+    display: none;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    z-index: 15;
+    white-space: nowrap;
+  }
+
+  /* تلميح التمرير للأسفل */
+  .scroll-hint {
+    position: absolute;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(30, 34, 48, 0.9);
+    border: 1px solid #383e54;
+    color: #cbd5e1;
+    padding: 5px 14px;
+    border-radius: 20px;
+    font-size: 12px;
+    z-index: 15;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  /* قسم الخيارات والأدوات في أسفل الصفحة */
+  .bottom-section {
+    background: #1a1d29;
+    padding: 16px 14px 36px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .section-title {
+    font-size: 14px;
+    font-weight: bold;
+    color: #94a3b8;
+    border-bottom: 1px solid #2e3446;
+    padding-bottom: 6px;
+  }
+
+  /* أزرار الإجراءات السريعة */
+  .acts {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+  @media (min-width: 600px) {
+    .acts { grid-template-columns: repeat(4, 1fr); }
+  }
+  .act {
+    border: 1px solid #3a415a;
+    border-radius: 10px;
+    padding: 12px 8px;
+    font-size: 13px;
+    font-weight: bold;
+    color: #fff;
+    background: #25293a;
+    cursor: pointer;
+  }
+  .iron { background: linear-gradient(90deg, #e63946, #c1121f); border-color: #e63946; }
+  .iron.active { box-shadow: 0 0 12px rgba(230,57,70,0.7); border-color: #fff; }
+
+  /* مجموعات الأدوات الأربعة */
+  .cat-block {
+    background: #202433;
+    border: 1px solid #2e3446;
+    border-radius: 12px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .cat-header {
+    font-size: 14px;
+    font-weight: bold;
+    color: #f8fafc;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .items-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(105px, 1fr));
+    gap: 10px;
+  }
+  .card {
+    background: #282d40;
+    border: 1px solid #3e4663;
+    border-radius: 10px;
+    padding: 12px 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 12px;
+    color: #e2e8f0;
+    cursor: pointer;
+    text-align: center;
+  }
+  .card:active { transform: scale(0.95); background: #333a52; }
+
+  .bar { display: flex; width: 46px; height: 15px; border-radius: 3px; overflow: hidden; font-size: 9px; font-weight: bold; }
+  .n { background: #e63946; flex: 1; display: grid; place-items: center; color: #fff; }
+  .s { background: #2563eb; flex: 1; display: grid; place-items: center; color: #fff; }
+  .u { width: 28px; height: 24px; border: 5px solid #e63946; border-bottom: none; border-radius: 13px 13px 0 0; border-right-color: #2563eb; }
+</style>
+</head>
+<body>
+
+<div class="bench-section" id="topBench">
+  <div id="scrollViewport">
+    <div id="world">
+      <canvas id="c" width="1400" height="1000"></canvas>
+    </div>
+  </div>
+
+  <div class="top-bar">
+    <div class="grp">
+      <button class="btn active" id="bLines" title="خطوط المجال" onclick="showLines=!showLines;this.classList.toggle('active')">🧲</button>
+      <button class="btn" id="bPhys" title="التجاذب والتنافر" onclick="togglePhys()">⚡</button>
+      <button class="btn" title="الذهاب لنقطة الاستقرار" onclick="centerOnAnchor()">🎯</button>
+    </div>
+    <div class="grp">
+      <button class="btn" title="تراجع" onclick="undo()">↩</button>
+      <button class="btn" title="تدوير" onclick="if(sel){save();sel.a+=0.78}">↻</button>
+      <button class="btn" style="color:#ff6b6b" title="حذف" onclick="delSel()">🗑</button>
+    </div>
+  </div>
+
+  <div id="slider-box">
+    <span>التيار الكهربائي:</span>
+    <input type="range" id="rng" min="-1500" max="1500" value="1000" oninput="if(sel)sel.str=+this.value">
+  </div>
+
+  <div class="scroll-hint" onclick="document.getElementById('optionsArea').scrollIntoView()">⬇ مرّر الشاشة للأسفل للخيارات والأدوات</div>
+</div>
+
+<div class="bottom-section" id="optionsArea">
+  <div class="section-title">أدوات التحكم والمحاكاة</div>
+  <div class="acts">
+    <button class="act iron" id="bFil" onclick="showFil=!showFil;this.classList.toggle('active')">✨ برادة الحديد</button>
+    <button class="act" id="bRun" onclick="togglePhys()">▶ تشغيل التجاذب</button>
+    <button class="act" onclick="if(sel){save();sel.a+=Math.PI}">⇄ عكس القطب</button>
+    <button class="act" onclick="save();objs=[];sel=null;updSld()">↺ مسح اللوحة</button>
+  </div>
+
+  <div class="cat-block">
+    <div class="cat-header">🧲 المغناطيسات الدائمة</div>
+    <div class="items-grid">
+      <div class="card" onclick="add('bar')"><div class="bar"><div class="n">N</div><div class="s">S</div></div><span>قضيب مغناطيسي</span></div>
+      <div class="card" onclick="add('sm')"><div class="bar" style="width:30px"><div class="n">N</div><div class="s">S</div></div><span>مغناطيس صغير</span></div>
+      <div class="card" onclick="add('u')"><div class="u"></div><span>مغناطيس U</span></div>
+      <div class="card" onclick="add('strongU')"><div class="u" style="transform:scale(1.15)"></div><span>مغناطيس U قوي</span></div>
+      <div class="card" onclick="add('disc')"><div style="width:22px;height:22px;border-radius:50%;background:linear-gradient(90deg,#e63946 50%,#2563eb 50%)"></div><span>مغناطيس قرصي</span></div>
+    </div>
+  </div>
+
+  <div class="cat-block">
+    <div class="cat-header">🔩 المعادن والمواد</div>
+    <div class="items-grid">
+      <div class="card" onclick="add('iron')"><div style="width:40px;height:13px;background:#94a3b8;border-radius:2px"></div><span>قطعة حديد</span></div>
+      <div class="card" onclick="add('ball')"><div style="width:20px;height:20px;border-radius:50%;background:#cbd5e1"></div><span>كرة فولاذية</span></div>
+      <div class="card" onclick="add('clip')"><div style="width:28px;height:12px;border:2px solid #cbd5e1;border-radius:8px"></div><span>مشبك ورق</span></div>
+      <div class="card" onclick="add('wood')"><div style="width:38px;height:14px;background:#b45309;border-radius:2px"></div><span>خشب (عازل)</span></div>
+    </div>
+  </div>
+
+  <div class="cat-block">
+    <div class="cat-header">🧭 أدوات القياس</div>
+    <div class="items-grid">
+      <div class="card" onclick="add('comp')"><div style="width:22px;height:22px;border-radius:50%;border:2px solid #cbd5e1;display:grid;place-items:center;color:#e63946;font-size:11px">▲</div><span>بوصلة</span></div>
+      <div class="card" onclick="add('mtr')"><div style="width:30px;height:20px;background:#0f172a;border:1px solid #38bdf8;border-radius:4px;font-size:9px;color:#38bdf8;display:grid;place-items:center">mT</div><span>مقياس المجال</span></div>
+    </div>
+  </div>
+
+  <div class="cat-block">
+    <div class="cat-header">⚡ الكهرومغناطيسية</div>
+    <div class="items-grid">
+      <div class="card" onclick="add('coil')"><div style="width:40px;height:16px;border:2px dashed #f59e0b;border-radius:4px"></div><span>ملف لولبي</span></div>
+      <div class="card" onclick="add('wire')"><div style="width:18px;height:18px;border-radius:50%;border:2px solid #f59e0b;display:grid;place-items:center;font-size:10px;color:#f59e0b">⊙</div><span>سلك تيار</span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const vp = document.getElementById('scrollViewport');
+const c = document.getElementById('c'), ctx = c.getContext('2d');
+const ANCHOR_X = 700, ANCHOR_Y = 500;
+let objs = [], hist = [], sel = null, mode = null, activeTouchId = null;
+let dragOffsetX = 0, dragOffsetY = 0;
+let showLines = true, showFil = false, phys = false;
+
+function centerOnAnchor() {
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  vp.scrollTo({
+    left: ANCHOR_X - vp.clientWidth / 2,
+    top: ANCHOR_Y - vp.clientHeight / 2,
+    behavior: 'smooth'
+  });
+}
+
+function save() { hist.push(JSON.stringify(objs)); if (hist.length > 15) hist.shift(); }
+function undo() { if (hist.length) { objs = JSON.parse(hist.pop()); sel = null; updSld(); } }
+function delSel() { if (sel) { save(); objs = objs.filter(o => o !== sel); sel = null; updSld(); } }
+
+function togglePhys() {
+  phys = !phys;
+  document.getElementById('bPhys').classList.toggle('active', phys);
+  document.getElementById('bRun').textContent = phys ? '⏸ إيقاف التجاذب' : '▶ تشغيل التجاذب';
+}
+
+function add(t) {
+  save();
+  const o = { t, x: ANCHOR_X, y: ANCHOR_Y, vx: 0, vy: 0, a: 0 };
+  if (t === 'bar') Object.assign(o, { cat: 'mag', w: 100, h: 28, str: 1300 });
+  else if (t === 'sm') Object.assign(o, { cat: 'mag', w: 66, h: 22, str: 800 });
+  else if (t === 'u') Object.assign(o, { cat: 'uMag', w: 60, h: 64, str: 1500 });
+  else if (t === 'strongU') Object.assign(o, { cat: 'uMag', w: 72, h: 76, str: 2200 });
+  else if (t === 'disc') Object.assign(o, { cat: 'mag', w: 36, h: 36, str: 900, disc: 1 });
+  else if (t === 'iron') Object.assign(o, { cat: 'met', w: 80, h: 18, m: 1 });
+  else if (t === 'ball') Object.assign(o, { cat: 'met', r: 15, m: 1 });
+  else if (t === 'clip') Object.assign(o, { cat: 'met', w: 34, h: 14, m: 1 });
+  else if (t === 'wood') Object.assign(o, { cat: 'met', w: 70, h: 20, m: 0 });
+  else if (t === 'comp') Object.assign(o, { cat: 'sen', r: 18 });
+  else if (t === 'mtr') Object.assign(o, { cat: 'mtr', w: 64, h: 32 });
+  else if (t === 'coil') Object.assign(o, { cat: 'mag', w: 96, h: 36, str: 1100, coil: 1 });
+  else if (t === 'wire') Object.assign(o, { cat: 'wire', r: 14, str: 900 });
+  objs.push(o);
+  sel = o;
+  updSld();
+  centerOnAnchor();
+}
+
+function updSld() {
+  const b = document.getElementById('slider-box');
+  if (sel && (sel.coil || sel.cat === 'wire')) { b.style.display = 'flex'; document.getElementById('rng').value = sel.str; }
+  else b.style.display = 'none';
+}
+
+function poles(o) {
+  if (o.cat === 'mag') {
+    const d = o.w * 0.38;
+    return [
+      { x: o.x - Math.cos(o.a)*d, y: o.y - Math.sin(o.a)*d, q: o.str },
+      { x: o.x + Math.cos(o.a)*d, y: o.y + Math.sin(o.a)*d, q: -o.str }
+    ];
+  }
+  if (o.cat === 'uMag') {
+    const cs = Math.cos(o.a), sn = Math.sin(o.a), tx = o.h*0.42, sy = o.w*0.35;
+    return [
+      { x: o.x + cs*tx + sn*sy, y: o.y + sn*tx - cs*sy, q: o.str },
+      { x: o.x + cs*tx - sn*sy, y: o.y + sn*tx + cs*sy, q: -o.str }
+    ];
+  }
+  return [];
+}
+
+function field(px, py) {
+  let bx = 0, by = 0;
+  for (let o of objs) {
+    if (o.cat === 'wire') {
+      const dx = px - o.x, dy = py - o.y, r2 = dx*dx + dy*dy + 200;
+      bx += (-dy*o.str*0.04)/r2; by += (dx*o.str*0.04)/r2;
+    } else for (let p of poles(o)) {
+      const dx = px - p.x, dy = py - p.y, d = Math.hypot(dx, dy) + 18;
+      bx += (p.q*dx)/Math.pow(d, 2.5); by += (p.q*dy)/Math.pow(d, 2.5);
+    }
+  }
+  return { bx, by };
+}
+
+function hdl(o) { const d = (o.w || o.r*2 || 48)*0.75; return { x: o.x + Math.cos(o.a)*d, y: o.y + Math.sin(o.a)*d }; }
+
+function loop() {
+  ctx.clearRect(0, 0, c.width, c.height);
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.05)'; ctx.lineWidth = 1;
+  for (let x = 0; x < c.width; x += 40) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,c.height); ctx.stroke(); }
+  for (let y = 0; y < c.height; y += 40) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(c.width,y); ctx.stroke(); }
+
+  ctx.save();
+  ctx.strokeStyle = 'rgba(230, 57, 70, 0.35)';
+  ctx.setLineDash([5, 5]);
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(ANCHOR_X, ANCHOR_Y, 44, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+
+  if (phys) {
+    for (let i = 0; i < objs.length; i++) {
+      let a = objs[i]; if (a === sel && mode) continue;
+      let fx = 0, fy = 0;
+      if (a.cat === 'mag' || a.cat === 'uMag') {
+        for (let j = 0; j < objs.length; j++) if (i !== j) for (let pa of poles(a)) for (let pb of poles(objs[j])) {
+          const dx = pa.x - pb.x, dy = pa.y - pb.y, dist = Math.hypot(dx, dy);
+          if (dist > 22 && dist < 260) { const f = (pa.q*pb.q*0.00018)/(dist*dist); fx += (dx/dist)*f; fy += (dy/dist)*f; }
+        }
+      } else if (a.cat === 'met' && a.m) { const f = field(a.x, a.y); fx += f.bx*12; fy += f.by*12; }
+      a.vx = (a.vx + fx)*0.85; a.vy = (a.vy + fy)*0.85;
+      a.x = Math.max(40, Math.min(c.width-40, a.x + a.vx));
+      a.y = Math.max(40, Math.min(c.height-40, a.y + a.vy));
+    }
+  }
+
+  if ((showLines || showFil) && objs.some(o => o.cat === 'mag' || o.cat === 'uMag' || o.cat === 'wire')) {
+    const st = showFil ? 18 : 38;
+    const startX = Math.max(st/2, Math.floor((vp.scrollLeft - 60) / st) * st + st/2);
+    const endX = Math.min(c.width, vp.scrollLeft + vp.clientWidth + 60);
+    const startY = Math.max(st/2, Math.floor((vp.scrollTop - 60) / st) * st + st/2);
+    const endY = Math.min(c.height, vp.scrollTop + vp.clientHeight + 60);
+
+    for (let x = startX; x < endX; x += st) for (let y = startY; y < endY; y += st) {
+      const { bx, by } = field(x, y), mg = Math.hypot(bx, by);
+      if (mg < 0.004) continue;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(by, bx));
+      const al = Math.min(0.85, mg*2);
+      if (showFil) { ctx.strokeStyle = `rgba(226,232,240,${al})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-6,0); ctx.lineTo(6,0); ctx.stroke(); }
+      else { ctx.strokeStyle = `rgba(56,189,248,${al})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-8,0); ctx.lineTo(8,0); ctx.lineTo(4,-3); ctx.moveTo(8,0); ctx.lineTo(4,3); ctx.stroke(); }
+      ctx.restore();
+    }
+  }
+
+  for (let i = 0; i < objs.length; i++) for (let j = i+1; j < objs.length; j++) for (let a of poles(objs[i])) for (let b of poles(objs[j])) {
+    if (Math.hypot(a.x-b.x, a.y-b.y) < 105) {
+      const att = (a.q*b.q) < 0;
+      ctx.fillStyle = att ? '#4ade80' : '#f87171'; ctx.font = 'bold 12px sans-serif';
+      ctx.fillText(att ? 'pull! N-S' : 'repel!', (a.x+b.x)/2, (a.y+b.y)/2 - 12);
+    }
+  }
+
+  for (let o of objs) {
+    ctx.save(); ctx.translate(o.x, o.y);
+    if (o === sel) { ctx.shadowColor = '#facc15'; ctx.shadowBlur = 14; }
+    if (o.cat === 'mag') {
+      ctx.rotate(o.a);
+      if (o.disc) {
+        ctx.beginPath(); ctx.arc(0,0,o.w/2,Math.PI/2,Math.PI*1.5); ctx.fillStyle='#e63946'; ctx.fill();
+        ctx.beginPath(); ctx.arc(0,0,o.w/2,-Math.PI/2,Math.PI/2); ctx.fillStyle='#2563eb'; ctx.fill();
+      } else if (o.coil) {
+        ctx.fillStyle='#475569'; ctx.fillRect(-o.w/2,-o.h/3,o.w,o.h*0.66);
+        ctx.strokeStyle='#f59e0b'; ctx.lineWidth=3;
+        for(let lx=-o.w/2+8;lx<o.w/2;lx+=10){ctx.beginPath();ctx.moveTo(lx,-o.h/2);ctx.lineTo(lx,o.h/2);ctx.stroke();}
+      } else {
+        ctx.fillStyle='#e63946'; ctx.fillRect(-o.w/2,-o.h/2,o.w/2,o.h);
+        ctx.fillStyle='#2563eb'; ctx.fillRect(0,-o.h/2,o.w/2,o.h);
+      }
+      ctx.fillStyle='#fff'; ctx.font='bold 12px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText('N',-o.w/4,0); ctx.fillText('S',o.w/4,0);
+    } else if (o.cat === 'uMag') {
+      ctx.rotate(o.a); const w=o.w, h=o.h, t=14;
+      ctx.fillStyle='#e63946'; ctx.fillRect(-h/2,-w/2,h,t);
+      ctx.fillStyle='#2563eb'; ctx.fillRect(-h/2,w/2-t,h,t);
+      ctx.fillStyle='#64748b'; ctx.fillRect(-h/2,-w/2,t,w);
+      ctx.fillStyle='#fff'; ctx.font='bold 11px sans-serif'; ctx.textAlign='center';
+      ctx.fillText('N',h/2-10,-w/2+10); ctx.fillText('S',h/2-10,w/2-4);
+    } else if (o.cat === 'met') {
+      ctx.rotate(o.a); ctx.fillStyle = o.t==='wood' ? '#b45309' : '#94a3b8';
+      if (o.r) { ctx.beginPath(); ctx.arc(0,0,o.r,0,Math.PI*2); ctx.fill(); }
+      else ctx.fillRect(-o.w/2,-o.h/2,o.w,o.h);
+    } else if (o.cat === 'sen') {
+      const f = field(o.x, o.y); if (Math.hypot(f.bx,f.by) > 0.001) o.a = Math.atan2(f.by,f.bx);
+      ctx.beginPath(); ctx.arc(0,0,o.r,0,Math.PI*2); ctx.fillStyle='#1e293b'; ctx.fill();
+      ctx.lineWidth=2; ctx.strokeStyle='#cbd5e1'; ctx.stroke(); ctx.rotate(o.a);
+      ctx.fillStyle='#e63946'; ctx.beginPath(); ctx.moveTo(o.r-3,0); ctx.lineTo(0,-4); ctx.lineTo(0,4); ctx.fill();
+      ctx.fillStyle='#f8fafc'; ctx.beginPath(); ctx.moveTo(-o.r+3,0); ctx.lineTo(0,-4); ctx.lineTo(0,4); ctx.fill();
+    } else if (o.cat === 'mtr') {
+      const f = field(o.x, o.y), val = (Math.hypot(f.bx,f.by)*120).toFixed(1);
+      ctx.fillStyle='#0f172a'; ctx.fillRect(-o.w/2,-o.h/2,o.w,o.h);
+      ctx.strokeStyle='#38bdf8'; ctx.strokeRect(-o.w/2,-o.h/2,o.w,o.h);
+      ctx.fillStyle='#38bdf8'; ctx.font='bold 11px monospace'; ctx.textAlign='center'; ctx.fillText(val+' mT',0,4);
+    } else if (o.cat === 'wire') {
+      ctx.beginPath(); ctx.arc(0,0,o.r,0,Math.PI*2); ctx.fillStyle='#f59e0b'; ctx.fill();
+      ctx.fillStyle='#000'; ctx.font='bold 14px sans-serif'; ctx.textAlign='center'; ctx.fillText(o.str>=0?'•':'×',0,4);
+    }
+    ctx.restore();
+
+    if (o === sel && o.cat !== 'sen' && o.cat !== 'wire') {
+      const h = hdl(o); ctx.save();
+      ctx.strokeStyle='rgba(250,204,21,0.6)'; ctx.lineWidth=1.5;
+      ctx.beginPath(); ctx.moveTo(o.x,o.y); ctx.lineTo(h.x,h.y); ctx.stroke();
+      ctx.fillStyle='#facc15'; ctx.beginPath(); ctx.arc(h.x,h.y,11,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#000'; ctx.font='bold 12px sans-serif'; ctx.textAlign='center'; ctx.fillText('↻',h.x,h.y+4);
+      ctx.restore();
+    }
+  }
+  requestAnimationFrame(loop);
+}
+
+// تحويل إحداثيات اللمس أو الماوس بدقة داخل اللوحة
+function getCanvasCoords(clientX, clientY) {
+  const r = c.getBoundingClientRect();
+  return { x: clientX - r.left, y: clientY - r.top };
+}
+
+// التحقق الدقيق من لمس الكائن نفسه (مساحة الكائن فقط)
+function hitTestObject(o, px, py) {
+  if (o.r) {
+    return Math.hypot(px - o.x, py - o.y) <= o.r + 10;
+  }
+  const dx = px - o.x, dy = py - o.y;
+  const cos = Math.cos(-o.a), sin = Math.sin(-o.a);
+  const lx = dx * cos - dy * sin;
+  const ly = dx * sin + dy * cos;
+  const hw = (o.w || 40) / 2 + 10;
+  const hh = (o.h || 40) / 2 + 10;
+  return Math.abs(lx) <= hw && Math.abs(ly) <= hh;
+}
+
+function handleStart(px, py, e) {
+  if (sel && sel.cat !== 'sen' && sel.cat !== 'wire') {
+    const h = hdl(sel);
+    if (Math.hypot(px - h.x, py - h.y) <= 22) {
+      mode = 'rot';
+      save();
+      if (e && e.cancelable) e.preventDefault();
+      return true;
+    }
+  }
+  for (let i = objs.length - 1; i >= 0; i--) {
+    if (hitTestObject(objs[i], px, py)) {
+      sel = objs[i];
+      mode = 'drg';
+      dragOffsetX = px - sel.x;
+      dragOffsetY = py - sel.y;
+      save();
+      updSld();
+      if (e && e.cancelable) e.preventDefault();
+      return true;
+    }
+  }
+  sel = null;
+  mode = null;
+  updSld();
+  return false;
+}
+
+function handleMove(px, py, e) {
+  if (!mode || !sel) return;
+  if (e && e.cancelable) e.preventDefault();
+  if (mode === 'rot') {
+    sel.a = Math.atan2(py - sel.y, px - sel.x);
+  } else if (mode === 'drg') {
+    sel.x = Math.max(30, Math.min(c.width - 30, px - dragOffsetX));
+    sel.y = Math.max(30, Math.min(c.height - 30, py - dragOffsetY));
+    sel.vx = 0;
+    sel.vy = 0;
+  }
+}
+
+// أحداث اللمس المباشرة (Touch) لمنع أي تمرير للشاشة أثناء سحب الكائن
+c.addEventListener('touchstart', e => {
+  if (e.touches.length === 1) {
+    const t = e.touches[0];
+    const pt = getCanvasCoords(t.clientX, t.clientY);
+    if (handleStart(pt.x, pt.y, e)) {
+      activeTouchId = t.identifier;
+    }
+  }
+}, { passive: false });
+
+c.addEventListener('touchmove', e => {
+  if (!mode || !sel) return;
+  for (let i = 0; i < e.touches.length; i++) {
+    if (e.touches[i].identifier === activeTouchId) {
+      const pt = getCanvasCoords(e.touches[i].clientX, e.touches[i].clientY);
+      handleMove(pt.x, pt.y, e);
+      break;
+    }
+  }
+}, { passive: false });
+
+c.addEventListener('touchend', e => {
+  for (let i = 0; i < e.changedTouches.length; i++) {
+    if (e.changedTouches[i].identifier === activeTouchId) {
+      mode = null;
+      activeTouchId = null;
+    }
+  }
+});
+
+// أحداث الماوس والقلم
+c.addEventListener('mousedown', e => {
+  const pt = getCanvasCoords(e.clientX, e.clientY);
+  handleStart(pt.x, pt.y, e);
+});
+
+window.addEventListener('mousemove', e => {
+  if (!mode || !sel || activeTouchId !== null) return;
+  const pt = getCanvasCoords(e.clientX, e.clientY);
+  handleMove(pt.x, pt.y, e);
+});
+
+window.addEventListener('mouseup', () => {
+  if (activeTouchId === null) mode = null;
+});
+
+add('bar');
+loop();
+</script>
+</body>
+</html>
